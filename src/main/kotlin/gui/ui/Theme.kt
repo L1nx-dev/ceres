@@ -24,6 +24,10 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -45,6 +49,15 @@ fun Theme.colorScheme(): ColorScheme =
     surfaceContainer = frame, surfaceContainerHigh = frame,
   )
 
+private fun createShaderRender(sksl: String, w: Int, h: Int): ImageBitmap {
+  val field = ShaderField(sksl)
+  val bmp = ImageBitmap(w, h)
+  CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(bmp), Size(w.toFloat(), h.toFloat())) {
+    field.drawFrame(this, 15f)
+  }
+  return bmp
+}
+
 data class Theme(
   val id: String,
   val name: String,
@@ -64,7 +77,6 @@ data class Theme(
   val sendBg: Color,
   val sendFg: Color,
   val builtin: Boolean = false,
-  val thumbnail: () -> ByteArray? = {null},
 ) {
   companion object {
     val Default = Theme(
@@ -86,7 +98,6 @@ data class Theme(
       sendBg = Color.White,
       sendFg = Color.Black,
       builtin = true,
-      thumbnail = {null}
     )
   }
 }
@@ -152,7 +163,7 @@ object ThemeLoader {
       val f = dir.resolve(rel).normalize()
       require(f.startsWith(dir.normalize()) && f.isRegularFile()) { "bad shader path" }
       f.readText()
-    }.copy(thumbnail = { runCatching { (dir / "thumbnail.jpeg").readBytes() }.getOrNull() })
+    }
 
   private fun res(path: String) =
     ThemeLoader::class.java.getResourceAsStream(path)?.use { it.readBytes().decodeToString() }
@@ -163,9 +174,7 @@ object ThemeLoader {
       val folder = rel.substringBefore('/')
         runCatching {
           parse("builtin:$folder", true, res("/themes/$rel")!!) { f -> res("/themes/$folder/$f") ?: error("bad shader path") }
-        }.getOrNull()?.copy(thumbnail = {
-          ThemeLoader::class.java.getResourceAsStream("/themes/$folder/thumbnail.jpeg")?.use { it.readBytes() }
-        })
+        }.getOrNull()
     }
   }
 
@@ -235,31 +244,20 @@ object ThumbnailCache {
   fun clear() = map.clear()
 }
 
-fun interface ThumbnailDecoder {
-  fun decode(bytes: ByteArray, w: Int, h: Int): ImageBitmap
-}
-
-val LocalThumbnailDecoder = staticCompositionLocalOf<ThumbnailDecoder> {
-  ThumbnailDecoder { _, _, _ -> error("no ThumbnailDecoder provided") }
-}
-
 @Composable
 private fun ThemeThumbnail(t: Theme, modifier: Modifier = Modifier) {
-  val decoder = LocalThumbnailDecoder.current
-  val img by produceState<ImageBitmap?>(null, t.id, decoder) {
-    value = withContext(Dispatchers.IO) {
-      runCatching { ThumbnailCache.get(t.id) { t.thumbnail()?.let { decoder.decode(it, TW, TH) } } }.getOrNull()
+  val bg = t.background
+  val still by produceState<ImageBitmap?>(null, t.id) {
+    if (bg is Background.Shader) value = withContext(Dispatchers.Default) {
+      runCatching { ThumbnailCache.get(t.id) { createShaderRender(bg.sksl, TW, TH) } }.getOrNull()
     }
   }
   val shape = RoundedCornerShape(6.dp)
   Box(modifier.aspectRatio(1.6f).clip(shape).border(1.dp, t.border, shape)) {
-    val i = img
-    if (i != null) {
-      Image(i, contentDescription = null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-    } else {
-      Box(Modifier.fillMaxSize().background((t.background as? Background.Plain)?.color ?: t.frame))
-      Box(Modifier.align(Alignment.BottomStart).padding(6.dp).size(50.dp, 8.dp).background(t.accent, RoundedCornerShape(6.dp)))
-    }
+    val i = still
+    if (i != null) Image(i, contentDescription = null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+    else Box(Modifier.fillMaxSize().background((bg as? Background.Plain)?.color ?: t.frame))
+    Box(Modifier.align(Alignment.BottomStart).padding(6.dp).size(50.dp, 8.dp).background(t.accent, RoundedCornerShape(6.dp)))
   }
 }
 

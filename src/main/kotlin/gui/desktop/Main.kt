@@ -61,7 +61,6 @@ fun main() {
           CompositionLocalProvider(
             LocalTheme provides theme,
             LocalShaderField provides field,
-            LocalThumbnailDecoder provides DesktopThumbnailDecoder,
           ) {
 
             Box(Modifier.fillMaxSize()) {
@@ -100,18 +99,4 @@ fun main() {
       }
     }
   }
-}
-
-val DesktopThumbnailDecoder = ThumbnailDecoder { bytes, w, h ->
-  val src = SkiaImage.makeFromEncoded(bytes)
-  val scale = maxOf(w.toFloat() / src.width, h.toFloat() / src.height)
-  val sw = w / scale
-  val sh = h / scale
-  val surface = Surface.makeRasterN32Premul(w, h)
-  surface.canvas.drawImageRect(
-    src,
-    SkRect.makeXYWH((src.width - sw) / 2, (src.height - sh) / 2, sw, sh),
-    SkRect.makeWH(w.toFloat(), h.toFloat()),
-  )
-  surface.makeImageSnapshot().toComposeImageBitmap()
 }

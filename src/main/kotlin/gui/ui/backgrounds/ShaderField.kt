@@ -35,6 +35,19 @@ class ShaderField(sksl: String) {
       shader.close()
     }
   }
+
+  fun drawFrame(scope: DrawScope, t: Float) {
+    val w = scope.size.width; val h = scope.size.height
+    if (w <= 0f || h <= 0f) return
+    builder.uniform("resolution", w, h)
+    builder.uniform("time", t)
+    val shader = builder.makeShader()
+    val paint = Paint()
+    try {
+      paint.shader = shader
+      scope.drawContext.canvas.skiaCanvas.drawRect(Rect.makeWH(w, h), paint)
+    } finally { paint.close(); shader.close() }
+  }
 }
 
 @Composable
