@@ -15,6 +15,7 @@ import kotlin.system.exitProcess
 import kotlin.io.path.*
 import ceres.system.*
 import ceres.core.*
+import kotlin.io.path.Path
 
 private const val MAX_UPLOAD = 512L * 1024 * 1024
 
@@ -151,7 +152,7 @@ class Daemon(
 fun runDaemon(config: Config, xdg: Xdg) {
   val share = Share(xdg.uploads)
   val store = Store(xdg.share / "sessions.db")
-  val agent = Agent(config, xdg, share, store)
+  val agent = Agent(config, xdg, share, store, Logger((xdg.share / "ceres.log")))
   val hub = Hub(agent)
   val daemon = Daemon(
     config = config,

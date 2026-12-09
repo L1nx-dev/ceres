@@ -15,7 +15,8 @@ class Agent(
   val config: Config,
   private val xdg: Xdg,
   private val share: Share,
-  private val store: Store
+  private val store: Store,
+  private val log: Logger
 ) {
   private val llm: ApiV1 = ApiV1(config) { rel -> runCatching { Images.dataUrl(ctx.resolve(rel)) }.getOrNull() }
   init { require(config.workDir.isNotBlank()) { "workDir mustn't be empty" } }
@@ -51,7 +52,7 @@ class Agent(
   fun reloadMemory() { memoryIndex = MemoryIndex.build(xdg.memory) }
 
   private fun syncListing() {
-    println("syncListing")
+    log.info("Sync")
     val now = StartupList(xdg).startup()
     val last = history.lastOrNull { it.ref == LISTING_REF } as? Msg.Text
     if (last != null && last.content.substringAfter('\n').trimStart() == now) return
@@ -76,11 +77,11 @@ class Agent(
       .map { it.readText().trim() }
       .filter { it.isNotEmpty() }
       .joinToString("\n\n")
-    println("soul")
+    log.info("Loaded SOUL.md")
 
     val bootFile = xdg.config / "boot.script"
     val shellOut = if (bootFile.exists()) {
-      println("boot")
+      log.info("Running the boot script")
         val cmds = bootFile.readLines()
           .map { it.trim() }
           .filter { it.isNotEmpty() && !it.startsWith("#") }
@@ -96,7 +97,11 @@ class Agent(
   }
 
   private fun exec(cmd: String): String {
-    val tool = tools["shell"] ?: return "error: shell tool not found"
+    val tool = tools["shell"] ?: run {
+      log.error("No shell tool found")
+      return "error: shell tool not found"
+    }
+
     return runCatching {
       tool.run(buildJsonObject { put("command", cmd) }, ctx)
     }.getOrElse { "error: ${it.message}" }
