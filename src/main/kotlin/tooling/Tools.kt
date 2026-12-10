@@ -20,7 +20,6 @@ internal fun memName(s: String) = s.trim().removeSuffix(".md")
 class ToolContext(
   val root: Path,
   val config: Config,
-  val seen: MutableSet<String>,
   val ask: (List<Msg>) -> String
 ) {
   var cancel: Cancel? = null
@@ -85,22 +84,32 @@ class ToolContext(
     cancel?.setHook { p.destroyForcibly() }
 
     try {
-      val out = java.util.concurrent.CompletableFuture.supplyAsync { p.inputStream.readNBytes(16_000) }
+      val buf = java.io.ByteArrayOutputStream()
+      val full = java.util.concurrent.atomic.AtomicBoolean(false)
+      val reader = Thread {
+        val chunk = ByteArray(4096)
+        runCatching {
+          while (!full.get()) {
+            val n = p.inputStream.read(chunk); if (n < 0) break
+            synchronized(buf) {
+              buf.write(chunk, 0, minOf(n, 16_000 - buf.size()))
+              if (buf.size() >= 16_000) full.set(true)
+            }
+          }
+        }
+      }.apply { isDaemon = true; start() }
+
       p.outputStream.use { if (stdin != null) it.write(stdin.toByteArray()) }
-
-      val bytes = try {
-        out.get(timeoutSec, TimeUnit.SECONDS)
-      } catch (_: java.util.concurrent.TimeoutException) {
-        p.destroyForcibly()
-        return "error: timeout after ${timeoutSec}s"
-      }
-      val truncated = bytes.size >= 16_000
-      if (truncated) p.destroyForcibly()
+      reader.join(timeoutSec * 1000)
+      val timedOut = reader.isAlive
+      if (timedOut || full.get()) p.destroyForcibly()
       if (!p.waitFor(5, TimeUnit.SECONDS)) p.destroyForcibly().waitFor()
+      reader.join(1000)
+      val text = synchronized(buf) { buf.toString(Charsets.UTF_8) }
 
-      val text = bytes.decodeToString()
       if (cancel?.cancelled == true) return "error: cancelled"
-      if (truncated) return "$text\n[output truncated at 16000 bytes, command killed]"
+      if (timedOut) return "error: timeout after ${timeoutSec}s\n$text"
+      if (full.get()) return "$text\n[output truncated at 16000 bytes, command killed]"
       val code = p.exitValue()
       return if (code == 0) text else "error: exit $code\n$text"
     } 

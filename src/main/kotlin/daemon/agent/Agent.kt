@@ -21,17 +21,9 @@ class Agent(
   private val llm: ApiV1 = ApiV1(config) { rel -> runCatching { Images.dataUrl(ctx.resolve(rel)) }.getOrNull() }
   init { require(config.workDir.isNotBlank()) { "workDir mustn't be empty" } }
 
-  private val seen = mutableSetOf<String>()
-  private val urlRe = Regex("""https?://[^\s<>"')\]]+""")
-  private fun remember(s: String) {
-    urlRe.findAll(s).forEach { seen += it.value.trimEnd('.', ',', ';') }
-  }
-
-
   private val ctx: ToolContext = ToolContext(
     root = Path.of(config.workDir).toRealPath(),
     config = config,
-    seen = seen,
     ask = { msgs ->
       llm.request(
         msgs,
@@ -169,7 +161,6 @@ class Agent(
     emit: (Event) -> Unit
   ) {
     ctx.cancel = cancel
-    remember(input)
     record(Msg.Text(Role.USER, input))
     val defs = tools.values.map { it.def }
     repeat(config.maxToolDepth) {
@@ -219,7 +210,6 @@ class Agent(
     val result = runCatching { tool.run(args, ctx) }.getOrElse { "error: ${it.message}" }
     val ok = !result.startsWith("error:")
     emit(Event.ToolEnd(call.id, ok, result))
-    if (ok) remember(result)
     val pending = ctx.drainImages()
     return Msg.ToolResult(call.id, result, ok = ok, source = tool.source, images = if (ok) pending else emptyList())
   }

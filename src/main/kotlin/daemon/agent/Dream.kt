@@ -30,7 +30,6 @@ class Dreamer(config: Config, private val xdg: Xdg) {
   private val ctx = ToolContext(
     root = xdg.memory.toRealPath(),
     config = config,
-    seen = seen,
     ask = { msgs ->
       llm.request(msgs, emptyList(), think = false).content.orEmpty()
     },

@@ -14,7 +14,7 @@ import ceres.core.Ansi
 import java.time.Duration
 
 class WebFetch : Tool {
-  override val icon get() = "${Ansi.CYAN}󰖟 "
+  override val icon get() = "󰖟 "
   override val source = Source.WEB
   override val def = ToolDefinition(
     name = "web_fetch",
@@ -46,8 +46,6 @@ class WebFetch : Tool {
     val url = args["url"]?.jsonPrimitive?.contentOrNull ?: return "error: missing 'url'"
     val focus = args["focus"]?.jsonPrimitive?.contentOrNull
     val offset = (args["offset"]?.jsonPrimitive?.intOrNull ?: 0).coerceAtLeast(0)
-
-    if (url !in ctx.seen) return "error: URL not seen in this conversation; get it from web_search or from the user"
 
     val (body, type, finalUrl) = fetch(url) ?: return "error: too many redirects"
     val text = when {

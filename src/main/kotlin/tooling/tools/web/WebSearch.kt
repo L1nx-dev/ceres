@@ -11,7 +11,7 @@ import ceres.core.Ansi
 import ceres.system.*
 
 class WebSearch : Tool {
-override val icon get() = "${Ansi.CYAN}󰜏 "
+override val icon get() = "󰜏 "
 override val source = Source.WEB
   override val def = ToolDefinition(
     name = "web_search",

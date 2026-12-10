@@ -145,7 +145,11 @@ class ApiV1(val config: Config, private val imageUrl: (String) -> String?) {
     val json = body(messages, tools, true, config.model, true)
     val req = builder.POST(HttpRequest.BodyPublishers.ofString(json.toString())).build()
 
-    val res = client.send(req, HttpResponse.BodyHandlers.ofInputStream())
+    val fut = client.sendAsync(req, HttpResponse.BodyHandlers.ofInputStream())
+    cancel.setHook { fut.cancel(true) }
+    val res = try { fut.get() }
+      catch (e: java.util.concurrent.ExecutionException) { throw e.cause ?: e }
+
     check(res.statusCode() == 200) { "HTTP ${res.statusCode()}: ${res.body().readBytes().decodeToString()}" }
     cancel.setHook { runCatching { res.body().close() } }
 
