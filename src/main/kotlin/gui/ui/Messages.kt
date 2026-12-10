@@ -226,6 +226,12 @@ private fun CodeBox(lang: String, body: String) {
         )
       }
     }
+
+    Text(
+      text,
+      Modifier.horizontalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
+      color = theme.text, fontFamily = FontFamily.Monospace, fontSize = 13.sp,
+    )
   }
 }
 
