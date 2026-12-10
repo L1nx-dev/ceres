@@ -14,9 +14,9 @@ class Logger(val logFile: Path) {
   }
   
   private fun header(c: String, t: String): String {
-    return  "${Ansi.RESET} ${Ansi.BOLD}[" + 
+    return  "${Ansi.RESET}${Ansi.BOLD} [" + 
             "${c}${t}" +
-            "${Ansi.RESET} ${Ansi.BOLD}]" +
+            "${Ansi.RESET}${Ansi.BOLD}] " +
             Ansi.RESET
   }
 
