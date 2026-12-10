@@ -15,6 +15,10 @@ repositories {
 
 dependencies {
     implementation("com.mikepenz:multiplatform-markdown-renderer-m3:0.46.0")
+    implementation("dev.snipme:highlights:1.2.0")
+
+    implementation("io.github.huarangmeng:latex-renderer:1.8.1")
+    implementation("io.github.huarangmeng:latex-fonts-katex:1.8.1")
 
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0")
