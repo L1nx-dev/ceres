@@ -102,7 +102,13 @@ class ReadFileTest {
     (root / "s.txt").writeText("hi")
     (root / "big.txt").writeText("a".repeat(30_000))
     assertEquals("hi", ReadFile().run(args("path" to "s.txt"), ctx))
-    assertEquals(20_000, ReadFile().run(args("path" to "big.txt"), ctx).length)
+
+    val out = ReadFile().run(args("path" to "big.txt"), ctx)
+    assertTrue(out.startsWith("a".repeat(20_000)))
+    assertTrue("10000 chars left" in out)
+    assertTrue("offset=20000" in out)
+
+    assertEquals("a".repeat(10_000), ReadFile().run(args("path" to "big.txt", "offset" to 20_000), ctx))
   }
 
   @Test fun errorsAndEscapes() {
