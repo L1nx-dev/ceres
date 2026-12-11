@@ -10,7 +10,7 @@ import kotlinx.serialization.json.*
 
 class Client(private val config: Config, private val xdg: Xdg) {
   private val http = java.net.http.HttpClient.newHttpClient()
-  private val base = "http://127.0.0.1:${config.port}"
+  private val base = "http://${config.host}:${config.port}"
 
   private fun req(path: String) =
     java.net.http.HttpRequest.newBuilder(java.net.URI.create(base + path))
