@@ -20,10 +20,12 @@ class Shell : Tool {
 
   private class Rule(val cmd: String, val icon: String, val args: Regex? = null)
 
+  private val recursive = Regex("""(^|\s)-[a-zA-Z]*[rR][a-zA-Z]*(?=\s|$)|--recursive""")
+
   // first matching rule wins
   private val rules = listOf(
-    Rule("rm",      "󰉘 ", Regex("""-\w*[rR]|--recursive""")),
-    Rule("cp",      "󰉕 ", Regex("""-\w*[rR]|--recursive""")),
+    Rule("rm",      "󰉘 ", recursive),
+    Rule("cp",      "󰉕 ", recursive),
     Rule("rm",      " "),
     Rule("cat",     " "),
     Rule("git",     " "),
