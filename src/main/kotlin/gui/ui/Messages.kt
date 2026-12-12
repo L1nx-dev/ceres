@@ -47,8 +47,22 @@ fun MessageList(
   val grouped by remember(lines) { derivedStateOf { group(lines) } }
   val open = remember { mutableStateMapOf<Long, Boolean>() }
 
-  LaunchedEffect(grouped.size) {
-    if (grouped.isNotEmpty()) listState.animateScrollToItem(grouped.lastIndex)
+  var follow by remember { mutableStateOf(true) }
+  var auto by remember { mutableStateOf(false) }
+
+  LaunchedEffect(listState) {
+    snapshotFlow { listState.isScrollInProgress }.collect { moving ->
+      if (!moving && !auto) follow = !listState.canScrollForward
+    }
+  }
+  LaunchedEffect(listState) {
+    snapshotFlow { grouped.size to lines.lastOrNull()?.text?.length }.collect {
+      if (follow && grouped.isNotEmpty()) {
+        auto = true
+        listState.scrollToItem(grouped.lastIndex, Int.MAX_VALUE)
+        auto = false
+      }
+    }
   }
 
   SelectionContainer(modifier = modifier) {
