@@ -147,10 +147,12 @@ class Store(path: Path) : AutoCloseable {
         (SELECT COUNT(*) FROM messages m WHERE m.session_id = s.id),
         (SELECT substr(content, 1, 60) FROM messages m
            WHERE m.session_id = s.id AND kind = 'text' AND role = 'USER' AND block_type = 'CHAT'
+             AND source <> 'SYSTEM'
            ORDER BY id LIMIT 1)
       FROM sessions s
       WHERE s.id = ? OR s.name IS NOT NULL
-         OR EXISTS (SELECT 1 FROM messages m WHERE m.session_id = s.id AND kind = 'text' AND role = 'USER')
+         OR EXISTS (SELECT 1 FROM messages m
+                    WHERE m.session_id = s.id AND kind = 'text' AND role = 'USER' AND source <> 'SYSTEM')
       ORDER BY s.id DESC LIMIT ?""").use { ps ->
       ps.setLong(1, current); ps.setInt(2, limit)
       ps.executeQuery().use { rs ->
