@@ -35,6 +35,13 @@ class Spinner(
     return this
   }
 
+  fun pause() {
+    running = false
+    thread?.interrupt()
+    thread?.join()
+    out.print("\r\u001B[K"); out.flush()
+  }
+
   fun stop(ok: Boolean = true, icon: String? = null) {
     running = false
     thread?.interrupt()
