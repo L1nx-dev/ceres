@@ -76,6 +76,11 @@ class Api(private val config: Config, xdg: Xdg) : ChatApi {
     return r.body()
   }
 
+  override fun respond(id: String, body: String) {
+    http.sendAsync(req("/widget?id=${enc(id)}").POST(HttpRequest.BodyPublishers.ofString(body)).build(),
+      HttpResponse.BodyHandlers.discarding())
+  }
+
   // ofFile sets Content-Length; the daemon returns 413 without it
   override fun upload(file: Path): String {
     val r = http.send(

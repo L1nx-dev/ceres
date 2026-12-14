@@ -70,6 +70,7 @@ fun Chat(state: ChatState, modifier: Modifier = Modifier) {
         MessageList(
           state.lines,
           listState = listState,
+          onWidget = state::respond,
           modifier = Modifier.fillMaxSize()
         )
       }

@@ -15,6 +15,8 @@ import kotlinx.serialization.json.*
 
 data class ToolDefinition(val name: String, val description: String, val parameters: JsonObject)
 
+class AuthField(val name: String, val label: String = name, val secret: Boolean = false)
+
 internal fun memName(s: String) = s.trim().removeSuffix(".md")
 
 class ToolContext(
@@ -26,6 +28,33 @@ class ToolContext(
   private val pendingImages = mutableListOf<String>()
 
   var share: Path? = null
+
+  var skills: Path? = null
+  var widgets: Widgets? = null
+  var emit: ((Event) -> Unit)? = null
+  var loadedRefs: () -> Set<String> = { emptySet() } // skills in context
+
+  private var resultRef: String? = null
+  fun tagResult(ref: String) { resultRef = ref }
+  fun takeRef(): String? = resultRef.also { resultRef = null }
+
+  fun askUser(kind: String, data: JsonObject, timeoutSec: Long = 300): JsonObject? {
+    val w = widgets ?: return null
+    val e = emit ?: return null
+    return w.ask(e, kind, data, timeoutSec, cancel)
+  }
+
+  fun requestAuth(title: String, fields: List<AuthField>, message: String? = null): Map<String, String>? {
+    val r = askUser("auth", buildJsonObject {
+      put("title", title)
+      message?.let { put("message", it) }
+      putJsonArray("fields") {
+        fields.forEach { f -> addJsonObject { put("name", f.name); put("label", f.label); put("secret", f.secret) } }
+      }
+    }) ?: return null
+    val values = r["values"]?.jsonObject ?: return null
+    return fields.associate { it.name to (values[it.name]?.jsonPrimitive?.contentOrNull ?: "") }
+  }
 
   fun resolve(rel: String): Path {
     val p = root.resolve(rel).normalize()

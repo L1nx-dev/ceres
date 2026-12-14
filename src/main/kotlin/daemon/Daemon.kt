@@ -118,6 +118,12 @@ class Daemon(
       reply(ex, 200, r.text)
     }
 
+    route("/widget") { ex ->
+      val id = ex.query()["id"] ?: return@route reply(ex, 400, "missing id")
+      val body = ex.requestBody.readNBytes(65_536).decodeToString()
+      reply(ex, if (agent.widgets.respond(id, body)) 204 else 404)
+    }
+
     route("/cancel") { ex -> hub.cancel(); reply(ex, 204) }
   }
 

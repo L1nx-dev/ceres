@@ -24,12 +24,14 @@ interface ChatApi {
   fun create(name: String?): Long
   fun select(id: Long)
   fun connect()
+  fun respond(id: String, body: String) {}
 }
 
 enum class LineRole { USER, AGENT, TOOL, ERROR, THINKING }
 
-class Line(val id: Long, val role: LineRole, text: String) {
+class Line(val id: Long, val role: LineRole, text: String, val widget: Event.Widget? = null) {
   var text by mutableStateOf(text)
+  var answer by mutableStateOf<String?>(null)
 }
 
 class ChatView {
@@ -46,7 +48,16 @@ class ChatView {
     Snapshot.withMutableSnapshot { lines.clear(); lines.addAll(new) }
   }
 
-  fun snapshot() = lines.map { HistoryLine(it.role.name, it.text) }
+  @Synchronized fun addWidget(e: Event.Widget) {
+    val l = Line(next++, LineRole.WIDGET, "", e)
+    Snapshot.withMutableSnapshot { lines += l }
+  }
+
+  @Synchronized fun expireWidgets() {
+    lines.forEach { if (it.role == LineRole.WIDGET && it.answer == null) it.answer = "expired" }
+  }
+
+  fun snapshot() = lines.filter { it.role != LineRole.WIDGET }.map { HistoryLine(it.role.name, it.text) }
 }
 
 class Cache(private val dir: Path) {
@@ -89,12 +100,16 @@ class ChatState(private val api: ChatApi, private val cache: Cache) {
 
   var current by mutableStateOf(api.chat)
     private set
+
   var busyChat by mutableStateOf<Long?>(null)
     private set
+
   var online by mutableStateOf(false)
     private set
+
   var chats by mutableStateOf(listOf<ChatInfo>())
     private set
+
   var draft by mutableStateOf(false)
     private set
 
@@ -226,18 +241,32 @@ class ChatState(private val api: ChatApi, private val cache: Cache) {
   fun onEvent(chat: Long, e: Event) {
     val v = view(chat)
     when (e) {
+      is Event.ToolStart -> { busyChat = chat; v.add(LineRole.TOOL, "${e.icon} ${e.label}") }
+      is Event.ToolEnd -> {}
+
       is Event.Delta -> {
         busyChat = chat
         val last = v.lines.lastOrNull()
         if (last?.role == LineRole.AGENT) last.text += e.text else v.add(LineRole.AGENT, e.text)
       }
-      is Event.ToolStart -> { busyChat = chat; v.add(LineRole.TOOL, "${e.icon} ${e.label}") }
-      is Event.ToolEnd -> {}
-      is Event.Done, is Event.Cancelled -> {
-        busyChat = null
-        cache.save(chat, v.snapshot()); refreshChats()
+
+      is Event.Widget -> { 
+        busyChat = chat; v.addWidget(e)
       }
-      is Event.Error -> { v.add(LineRole.ERROR, e.message); busyChat = null }
+
+      is Event.Done, is Event.Cancelled -> { 
+        busyChat = null; v.expireWidgets()
+        cache.save(chat, v.snapshot())
+        refreshChats()
+      }
+
+      is Event.Error -> { v.add(LineRole.ERROR, e.message); v.expireWidgets(); busyChat = null }
     }
+  }
+
+  fun respond(line: Line, status: String, body: String) {
+    val w = line.widget ?: return
+    line.answer = status
+    api.respond(w.id, body)
   }
 }

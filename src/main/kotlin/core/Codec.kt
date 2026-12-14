@@ -10,6 +10,7 @@ fun encode(e: Event): String = buildJsonObject {
     // is Event.Reasoning -> { put("type", "reasoning"); put("text", e.text) }
     is Event.ToolStart -> { put("type", "tool_start"); put("id", e.id); put("label", e.label); put("icon", e.icon) }
     is Event.ToolEnd   -> { put("type", "tool_end"); put("id", e.id); put("ok", e.ok); put("output", e.output) }
+    is Event.Widget -> { put("type", "widget"); put("id", e.id); put("kind", e.kind); put("data", e.data) }
     is Event.Done      -> { put("type", "done"); put("text", e.text) }
     is Event.Error     -> { put("type", "error"); put("message", e.message) }
     Event.Cancelled    -> put("type", "cancelled")

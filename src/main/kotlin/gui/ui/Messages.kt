@@ -40,9 +40,10 @@ import org.intellij.markdown.ast.ASTNode
 
 @Composable
 fun MessageList(
-  lines: List<Line>, 
-  listState: LazyListState = rememberLazyListState(), 
-  modifier: Modifier = Modifier
+  lines: List<Line>,
+  listState: LazyListState = rememberLazyListState(),
+  modifier: Modifier = Modifier,
+  onWidget: (Line, String, String) -> Unit = { _, _, _ -> }
 ) {
   val grouped by remember(lines) { derivedStateOf { group(lines) } }
   val open = remember { mutableStateMapOf<Long, Boolean>() }
@@ -74,7 +75,7 @@ fun MessageList(
     ) {
       items(grouped, key = { it.key }) { item ->
         when (item) {
-          is Single -> MessageRow(item.line)
+          is Single -> MessageRow(item.line, onWidget)
           is Steps -> StepsRow(item.lines, open[item.key] == true) { open[item.key] = open[item.key] != true }
         }
       }
@@ -83,7 +84,10 @@ fun MessageList(
 }
 
 @Composable
-fun MessageRow(line: Line) {
+fun MessageRow(
+  line: Line,
+  onWidget: (Line, String, String) -> Unit = { _, _, _ -> }
+) {
   when (line.role) {
     LineRole.USER -> Box(Modifier.fillMaxWidth(), Alignment.CenterEnd) {
       GlassPanel(Modifier.widthIn(max = 560.dp), blur = LocalTheme.current.blur, tint = LocalTheme.current.user) {

@@ -11,6 +11,8 @@ import kotlin.io.path.*
 
 private val LISTING_REF = "startup-listing"
 
+private var widgets = Widgets()
+
 class Agent(
   val config: Config,
   private val xdg: Xdg,
@@ -60,6 +62,24 @@ class Agent(
     if (history.isEmpty()) seed()
     syncListing()
     reloadMemory()
+  }
+
+  init {
+    ctx.skills = xdg.skills
+    ctx.widgets = widgets
+    ctx.loadedRefs = { skillRefs(history) }
+  }
+
+  private fun skillRefs(msgs: List<Msg>): Set<String> =
+    msgs.mapNotNull { (it as? Msg.ToolResult)?.ref?.takeIf { r -> r.startsWith("skill:") } }.toSet()
+
+  fun skillReminder(): String? {
+    val unloaded = skillRefs(store.load(sid, all = true)) - skillRefs(history)
+    if (unloaded.isEmpty()) return null
+    return "SYSTEM: these skill files were loaded earlier but are no longer in context; reload if needed:\n" +
+      unloaded.sorted().joinToString("\n") {
+        val n = it.removePrefix("skill:"); "- ${n.substringBefore('/')}: ${n.substringAfter('/', "SKILL.md")}"
+      }
   }
 
   private fun seed() {
@@ -141,6 +161,7 @@ class Agent(
   fun prompt(chat: Long, input: String, files: List<String>, cancel: Cancel, emit: (Event) -> Unit) {
     check(running.compareAndSet(false, true)) { "run already active" }
     try {
+      ctx.emit = emit
       if (chat != sid) open(chat)
       if (files.isNotEmpty())
         record(Msg.Text(Role.USER,
@@ -148,7 +169,7 @@ class Agent(
           source = Source.SYSTEM))
       files.filter(Images::isImage).forEach { record(Msg.Image("share/${it.substringAfter('/')}")) }
       runLoop(input, cancel, emit)
-    } finally { running.set(false) }
+    } finally { ctx.emit = null; running.set(false) }
   }
 
   private val running = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -211,6 +232,8 @@ class Agent(
     val ok = !result.startsWith("error:")
     emit(Event.ToolEnd(call.id, ok, result))
     val pending = ctx.drainImages()
-    return Msg.ToolResult(call.id, result, ok = ok, source = tool.source, images = if (ok) pending else emptyList())
+    val ref = ctx.takeRef()
+    return Msg.ToolResult(call.id, result, ok = ok, ref = ref.takeIf { ok }, source = tool.source,
+      images = if (ok) pending else emptyList())
   }
 }
