@@ -12,6 +12,8 @@ import ceres.core.*
 
 data class Hit(val sessionId: Long, val messageId: Long, val snippet: String)
 
+data class StoredWidget(val id: String, val afterMessage: Long, val kind: String, val data: String, val answer: String?)
+
 class Store(path: Path) : AutoCloseable {
   private val db: Connection
 
@@ -70,6 +72,19 @@ class Store(path: Path) : AutoCloseable {
       exec("DROP INDEX IF EXISTS sessions_name")
       exec("CREATE INDEX sessions_name ON sessions(name)")
       exec("PRAGMA user_version = 2")
+    }
+
+    if (version < 3) inTransaction {
+      exec("""CREATE TABLE widgets(
+        id TEXT PRIMARY KEY,
+        session_id INTEGER NOT NULL REFERENCES sessions(id),
+        after_message INTEGER NOT NULL,   -- last message when asked; places it in the transcript
+        kind TEXT NOT NULL,
+        data TEXT NOT NULL,
+        answer TEXT,                      -- NULL = unanswered
+        created_at TEXT NOT NULL)""")
+      exec("CREATE INDEX widgets_session ON widgets(session_id)")
+      exec("PRAGMA user_version = 3")
     }
   }
 
@@ -136,6 +151,7 @@ class Store(path: Path) : AutoCloseable {
 
   @Synchronized
   fun delete(sid: Long) = inTransaction {
+    db.prepareStatement("DELETE FROM widgets WHERE session_id = ?").use { it.setLong(1, sid); it.executeUpdate() }
     db.prepareStatement("DELETE FROM messages WHERE session_id = ?").use { it.setLong(1, sid); it.executeUpdate() }
     db.prepareStatement("DELETE FROM sessions WHERE id = ?").use { it.setLong(1, sid); it.executeUpdate() }
   }
@@ -258,6 +274,38 @@ class Store(path: Path) : AutoCloseable {
       } else i++
     }
   }
+
+  @Synchronized
+  fun saveWidget(sessionId: Long, afterMessage: Long, id: String, kind: String, data: String) {
+    db.prepareStatement(
+      "INSERT INTO widgets(id, session_id, after_message, kind, data, created_at) VALUES (?,?,?,?,?,?)"
+    ).use { statement ->
+      statement.setString(1, id); statement.setLong(2, sessionId); statement.setLong(3, afterMessage)
+      statement.setString(4, kind); statement.setString(5, data); statement.setString(6, Instant.now().toString())
+      statement.executeUpdate()
+    }
+  }
+
+  @Synchronized
+  fun saveWidgetAnswer(id: String, answer: String) {
+    db.prepareStatement("UPDATE widgets SET answer = ? WHERE id = ?").use { statement ->
+      statement.setString(1, answer); statement.setString(2, id); statement.executeUpdate()
+    }
+  }
+
+  @Synchronized
+  fun loadWidgets(sessionId: Long): List<StoredWidget> =
+    db.prepareStatement(
+      "SELECT id, after_message, kind, data, answer FROM widgets WHERE session_id = ? ORDER BY rowid"
+    ).use { statement ->
+      statement.setLong(1, sessionId)
+      statement.executeQuery().use { rows ->
+        buildList {
+          while (rows.next()) add(StoredWidget(rows.getString(1), rows.getLong(2), rows.getString(3),
+            rows.getString(4), rows.getString(5)))
+        }
+      }
+    }
 
   // ==== SEARCH ====
 

@@ -38,10 +38,18 @@ class ToolContext(
   fun tagResult(ref: String) { resultRef = ref }
   fun takeRef(): String? = resultRef.also { resultRef = null }
 
-  fun askUser(kind: String, data: JsonObject, timeoutSec: Long = 300): JsonObject? {
-    val w = widgets ?: return null
-    val e = emit ?: return null
-    return w.ask(e, kind, data, timeoutSec, cancel)
+  fun askUser(kind: String, data: JsonObject, timeoutSeconds: Long = 300): JsonObject? {
+    val registry = widgets ?: return null
+    val emitEvent = emit ?: return null
+    return registry.ask(emitEvent, kind, data, timeoutSeconds, cancel)
+  }
+
+  fun confirm(question: String, detail: String? = null): Boolean {
+    val response = askUser("confirm", buildJsonObject {
+      put("question", question)
+      detail?.let { put("detail", it) }
+    })
+    return response?.get("ok")?.jsonPrimitive?.booleanOrNull == true
   }
 
   fun requestAuth(title: String, fields: List<AuthField>, message: String? = null): Map<String, String>? {
@@ -161,6 +169,7 @@ interface Tool {
 class Tools(xdg: Xdg) {
   val skills = Skills(xdg.skills)
   val list = listOf<Tool>(
+    // AskUserQuestion(),
     ReadFile(),
     EditFile(),
     MakeFile(),

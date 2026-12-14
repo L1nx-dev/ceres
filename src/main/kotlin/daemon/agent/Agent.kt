@@ -141,7 +141,17 @@ class Agent(
   private fun iconOf(call: ToolCall): String =
     tools[call.name]?.iconFor(argsOf(call)) ?: ""
 
+  fun widgetLine(stored: StoredWidget) = HistoryLine("WIDGET", buildJsonObject {
+    put("id", stored.id)
+    put("kind", stored.kind)
+    put("data", stored.data)
+    put("answer", stored.answer)
+    put("pending", widgets.isPending(stored.id))
+  }.toString())
+
+
   fun transcript(chat: Long): List<HistoryLine> = buildList {
+    val widgetsAfter = store.loadWidgets(chat).groupBy { it.afterMessage }
     for (m in store.load(chat, all = true).filter { it.type == BlockType.CHAT && it.source != Source.SYSTEM }) when (m) {
       is Msg.Text -> when (m.role) {
         Role.USER -> add(HistoryLine("USER", m.content))
@@ -151,8 +161,9 @@ class Agent(
       is Msg.ToolCalls -> {
         m.content?.takeIf { it.isNotBlank() }?.let { add(HistoryLine("AGENT", it)) }
         for (c in m.calls) add(HistoryLine("TOOL", "${iconOf(c)} ${label(c)}"))
+        widgetsAfter[m.id]?.forEach { add(widgetLine(it)) }
       }
-      is Msg.ToolResult -> {}
+      is Msg.ToolResult -> widgetsAfter[m.id]?.forEach { add(widgetLine(it)) }
       is Msg.Image -> if (m.source == Source.USER) add(HistoryLine("USER", "[image] ${m.path.substringAfterLast('/')}"))
     }
   }
@@ -160,12 +171,20 @@ class Agent(
   fun prompt(chat: Long, input: String, files: List<String>, cancel: Cancel, emit: (Event) -> Unit) {
     check(running.compareAndSet(false, true)) { "run already active" }
     try {
-      ctx.emit = emit
+      ctx.emit = { event ->
+        if (event is Event.Widget)
+          store.saveWidget(sid, history.lastOrNull()?.id ?: 0L, event.id, event.kind, event.data)
+        if (event is Event.WidgetAnswer) store.saveWidgetAnswer(event.id, event.answer)
+        emit(event)
+      }
+
       if (chat != sid) open(chat)
+
       if (files.isNotEmpty())
         record(Msg.Text(Role.USER,
           "SYSTEM: new files:\n" + files.joinToString("\n") { "share/${it.substringAfter('/')}" },
           source = Source.SYSTEM))
+
       files.filter(Images::isImage).forEach { record(Msg.Image("share/${it.substringAfter('/')}")) }
       runLoop(input, cancel, emit)
     } finally { ctx.emit = null; running.set(false) }

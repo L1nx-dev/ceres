@@ -7,15 +7,18 @@ import java.util.concurrent.*
 class Widgets {
   private val pending = ConcurrentHashMap<String, CompletableFuture<JsonObject>>()
 
-  fun ask(emit: (Event) -> Unit, kind: String, data: JsonObject, timeoutSec: Long, cancel: Cancel?): JsonObject? {
+  fun isPending(id: String) = pending.containsKey(id)
+
+  fun ask(emit: (Event) -> Unit, kind: String, data: JsonObject, timeoutSeconds: Long, cancel: Cancel?): JsonObject? {
     val id = UUID.randomUUID().toString()
-    val responseFuture = CompletableFuture<JsonObject>()
-    pending[id] = responseFuture
-    cancel?.setHook { responseFuture.cancel(false) }
+    val future = CompletableFuture<JsonObject>()
+    pending[id] = future
+    cancel?.setHook { future.cancel(false) }
     try {
       emit(Event.Widget(id, kind, data.toString()))
-      return responseFuture.get(timeoutSec, TimeUnit.SECONDS)
-        .takeUnless { it["cancelled"]?.jsonPrimitive?.booleanOrNull == true }
+      val response = future.get(timeoutSeconds, TimeUnit.SECONDS)
+      emit(Event.WidgetAnswer(id, response["answer"]?.jsonPrimitive?.contentOrNull ?: "answered"))
+      return response
     } catch (_: TimeoutException) { return null
     } catch (_: CancellationException) { return null
     } finally { pending.remove(id); cancel?.setHook(null) }
