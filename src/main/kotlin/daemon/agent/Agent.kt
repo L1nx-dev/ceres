@@ -11,8 +11,6 @@ import kotlin.io.path.*
 
 private val LISTING_REF = "startup-listing"
 
-private var widgets = Widgets()
-
 class Agent(
   val config: Config,
   private val xdg: Xdg,
@@ -37,6 +35,7 @@ class Agent(
   )
 
   private val tools = Tools(xdg).list
+  var widgets = Widgets()
   var cancel: Cancel? = null
 
   private var sid: Long = 0

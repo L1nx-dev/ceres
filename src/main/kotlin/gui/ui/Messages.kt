@@ -115,6 +115,8 @@ fun MessageRow(
         Text(line.text, Modifier.padding(12.dp))
       }
     }
+    
+    LineRole.WIDGET -> WidgetRow(line, onWidget)
     LineRole.THINKING -> {}
   }
 }

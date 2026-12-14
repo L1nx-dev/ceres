@@ -1,7 +1,21 @@
 package ceres.gui.common
 
+import kotlinx.serialization.json.*
+
+import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.text.selection.DisableSelection
+
 @Composable
-private fun WidgetRow(line: Line, onWidget: (Line, String, String) -> Unit) {
+fun WidgetRow(line: Line, onWidget: (Line, String, String) -> Unit) {
   val w = line.widget ?: return
   val spec = remember(w.id) { runCatching { Json.parseToJsonElement(w.data).jsonObject }.getOrNull() }
   val muted = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
@@ -23,7 +37,7 @@ private fun WidgetRow(line: Line, onWidget: (Line, String, String) -> Unit) {
 }
 
 @Composable
-private fun AuthForm(spec: JsonObject, onSubmit: (status: String, body: String) -> Unit) {
+fun AuthForm(spec: JsonObject, onSubmit: (status: String, body: String) -> Unit) {
   val fields = remember(spec) { spec["fields"]?.jsonArray.orEmpty().map { it.jsonObject } }
   val values = remember { mutableStateMapOf<String, String>() }
   spec["title"]?.jsonPrimitive?.contentOrNull?.let { Text(it, fontWeight = FontWeight.Bold) }

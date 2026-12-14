@@ -27,7 +27,7 @@ interface ChatApi {
   fun respond(id: String, body: String) {}
 }
 
-enum class LineRole { USER, AGENT, TOOL, ERROR, THINKING }
+enum class LineRole { USER, AGENT, TOOL, ERROR, THINKING, WIDGET }
 
 class Line(val id: Long, val role: LineRole, text: String, val widget: Event.Widget? = null) {
   var text by mutableStateOf(text)

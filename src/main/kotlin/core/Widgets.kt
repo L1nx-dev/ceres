@@ -5,11 +5,11 @@ import java.util.UUID
 import java.util.concurrent.*
 
 class Widgets {
-  private val pending = ConcurrentHashMap<String, WidgetResponse<JsonObject>>()
+  private val pending = ConcurrentHashMap<String, CompletableFuture<JsonObject>>()
 
   fun ask(emit: (Event) -> Unit, kind: String, data: JsonObject, timeoutSec: Long, cancel: Cancel?): JsonObject? {
     val id = UUID.randomUUID().toString()
-    val responseFuture = WidgetResponse<JsonObject>()
+    val responseFuture = CompletableFuture<JsonObject>()
     pending[id] = responseFuture
     cancel?.setHook { responseFuture.cancel(false) }
     try {

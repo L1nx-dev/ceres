@@ -98,7 +98,14 @@ class Chat(
         spinner = Spinner(e.label).start()
       }
       is Event.ToolEnd -> { spinner?.stop(ok = e.ok, icon = icon); spinner = null }
-      is Event.Widget -> widget(e)
+      is Event.Widget -> widget(
+        e = e,
+        pr = promptReader,
+        http = http,
+        req = ::req,
+        spinner = spinner,
+        s = streaming,
+      )
       is Event.Done -> { if (streaming) println(); streaming = false }
       is Event.Error -> {
         spinner?.stop(ok = false, icon = icon); spinner = null
