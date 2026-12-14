@@ -24,6 +24,7 @@ fun decode(s: String): Event {
     "delta"      -> Event.Delta(str("text"))
     "tool_start" -> Event.ToolStart(str("id"), str("label"), str("icon"))
     "tool_end"   -> Event.ToolEnd(str("id"), o.getValue("ok").jsonPrimitive.boolean, str("output"))
+    "widget"     -> Event.Widget(str("id"), str("kind"), str("data"), o["reply"]?.jsonPrimitive?.booleanOrNull ?: false)
     "done"       -> Event.Done(str("text"))
     "error"      -> Event.Error(str("message"))
     "cancelled"  -> Event.Cancelled
