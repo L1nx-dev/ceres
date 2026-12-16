@@ -2,7 +2,9 @@ package ceres.cli
 
 import ceres.system.*
 import ceres.core.*
+import ceres.cli.widgets.*
 import kotlin.io.path.*
+import kotlinx.serialization.json.*
 import org.jline.reader.EndOfFileException
 import org.jline.reader.LineReader
 import org.jline.reader.LineReaderBuilder
@@ -24,6 +26,8 @@ class Chat(
   private val httpAddress = "http://${config.host}:${config.port}"
   @Volatile private var lastId = -1L
   @Volatile private var done = java.util.concurrent.CountDownLatch(1)
+
+  private var promptReader: LineReader? = null
 
   private val chatFile = xdg.share / "cli-chat"
 
@@ -95,6 +99,21 @@ class Chat(
         spinner = Spinner(e.label).start()
       }
       is Event.ToolEnd -> { spinner?.stop(ok = e.ok, icon = icon); spinner = null }
+      is Event.Widget -> {
+        if (streaming) { println(); streaming = false }
+        showWidget(
+          event = e,
+          promptReader = promptReader,
+          http = http,
+          buildRequest = ::req,
+          spinner = spinner,
+        )
+      }
+      is Event.WidgetAnswer -> {
+        spinner?.pause()
+        println("${Ansi.DIM}  → ${e.answer}${Ansi.RESET}")
+        spinner?.start()
+      }
       is Event.Done -> { if (streaming) println(); streaming = false }
       is Event.Error -> {
         spinner?.stop(ok = false, icon = icon); spinner = null
@@ -149,6 +168,8 @@ class Chat(
       .variable(LineReader.HISTORY_FILE, xdg.share / "history")
       .build()
 
+    promptReader = LineReaderBuilder.builder().terminal(terminal).build()
+    
     val events = listen()
     reconcile()
 

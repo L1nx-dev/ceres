@@ -35,6 +35,7 @@ class Agent(
   )
 
   private val tools = Tools(xdg).list
+  var widgets = Widgets()
   var cancel: Cancel? = null
 
   private var sid: Long = 0
@@ -60,6 +61,24 @@ class Agent(
     if (history.isEmpty()) seed()
     syncListing()
     reloadMemory()
+  }
+
+  init {
+    ctx.skills = xdg.skills
+    ctx.widgets = widgets
+    ctx.loadedRefs = { skillRefs(history) }
+  }
+
+  private fun skillRefs(msgs: List<Msg>): Set<String> =
+    msgs.mapNotNull { (it as? Msg.ToolResult)?.ref?.takeIf { r -> r.startsWith("skill:") } }.toSet()
+
+  fun skillReminder(): String? {
+    val unloaded = skillRefs(store.load(sid, all = true)) - skillRefs(history)
+    if (unloaded.isEmpty()) return null
+    return "SYSTEM: these skill files were loaded earlier but are no longer in context; reload if needed:\n" +
+      unloaded.sorted().joinToString("\n") {
+        val n = it.removePrefix("skill:"); "- ${n.substringBefore('/')}: ${n.substringAfter('/', "SKILL.md")}"
+      }
   }
 
   private fun seed() {
@@ -122,7 +141,17 @@ class Agent(
   private fun iconOf(call: ToolCall): String =
     tools[call.name]?.iconFor(argsOf(call)) ?: ""
 
+  fun widgetLine(stored: StoredWidget) = HistoryLine("WIDGET", buildJsonObject {
+    put("id", stored.id)
+    put("kind", stored.kind)
+    put("data", stored.data)
+    put("answer", stored.answer)
+    put("pending", widgets.isPending(stored.id))
+  }.toString())
+
+
   fun transcript(chat: Long): List<HistoryLine> = buildList {
+    val widgetsAfter = store.loadWidgets(chat).groupBy { it.afterMessage }
     for (m in store.load(chat, all = true).filter { it.type == BlockType.CHAT && it.source != Source.SYSTEM }) when (m) {
       is Msg.Text -> when (m.role) {
         Role.USER -> add(HistoryLine("USER", m.content))
@@ -132,8 +161,9 @@ class Agent(
       is Msg.ToolCalls -> {
         m.content?.takeIf { it.isNotBlank() }?.let { add(HistoryLine("AGENT", it)) }
         for (c in m.calls) add(HistoryLine("TOOL", "${iconOf(c)} ${label(c)}"))
+        widgetsAfter[m.id]?.forEach { add(widgetLine(it)) }
       }
-      is Msg.ToolResult -> {}
+      is Msg.ToolResult -> widgetsAfter[m.id]?.forEach { add(widgetLine(it)) }
       is Msg.Image -> if (m.source == Source.USER) add(HistoryLine("USER", "[image] ${m.path.substringAfterLast('/')}"))
     }
   }
@@ -141,14 +171,23 @@ class Agent(
   fun prompt(chat: Long, input: String, files: List<String>, cancel: Cancel, emit: (Event) -> Unit) {
     check(running.compareAndSet(false, true)) { "run already active" }
     try {
+      ctx.emit = { event ->
+        if (event is Event.Widget && event.persists)
+          store.saveWidget(sid, history.lastOrNull()?.id ?: 0L, event.id, event.kind, event.data)
+        if (event is Event.WidgetAnswer) store.saveWidgetAnswer(event.id, event.answer)
+        emit(event)
+      }
+
       if (chat != sid) open(chat)
+
       if (files.isNotEmpty())
         record(Msg.Text(Role.USER,
           "SYSTEM: new files:\n" + files.joinToString("\n") { "share/${it.substringAfter('/')}" },
           source = Source.SYSTEM))
+
       files.filter(Images::isImage).forEach { record(Msg.Image("share/${it.substringAfter('/')}")) }
       runLoop(input, cancel, emit)
-    } finally { running.set(false) }
+    } finally { ctx.emit = null; running.set(false) }
   }
 
   private val running = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -211,6 +250,8 @@ class Agent(
     val ok = !result.startsWith("error:")
     emit(Event.ToolEnd(call.id, ok, result))
     val pending = ctx.drainImages()
-    return Msg.ToolResult(call.id, result, ok = ok, source = tool.source, images = if (ok) pending else emptyList())
+    val ref = ctx.takeRef()
+    return Msg.ToolResult(call.id, result, ok = ok, ref = ref.takeIf { ok }, source = tool.source,
+      images = if (ok) pending else emptyList())
   }
 }
