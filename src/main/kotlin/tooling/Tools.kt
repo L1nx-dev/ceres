@@ -90,6 +90,7 @@ class ToolContext(
 
   fun exec(argv: List<String>, stdin: String?, timeoutSec: Long): String {
     val shareMount = share?.let { listOf("--bind", it.toString(), "/Ceres/share") } ?: emptyList()
+    val skillsMount = skills?.let { listOf("--ro-bind", it.toString(), "/skills") } ?: emptyList()
     val bwrap = listOf(
       "bwrap",
       "--unshare-all",
@@ -109,6 +110,7 @@ class ToolContext(
       "--tmpfs", "/etc",
       "--bind", root.toString(), "/Ceres",
       *shareMount.toTypedArray(),
+      *skillsMount.toTypedArray(),
       "--chdir", "/Ceres",
       "--ro-bind", "/etc/resolv.conf", "/etc/resolv.conf",
       "--ro-bind", "/etc/ssl", "/etc/ssl",
