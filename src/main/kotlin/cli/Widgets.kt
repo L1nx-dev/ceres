@@ -21,7 +21,7 @@ fun showWidget(
   spinner: Spinner?,
 ) {
   val spec = runCatching { Json.parseToJsonElement(event.data).jsonObject }.getOrNull()
-  if (spec == null || promptReader == null || event.kind !in supportedKinds) {
+  if (spec == null || promptReader == null || !event.awaitsReply || event.kind !in supportedKinds) {
     println("[widget: ${event.kind}]")
     return
   }

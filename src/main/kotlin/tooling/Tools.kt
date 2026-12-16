@@ -38,14 +38,15 @@ class ToolContext(
   fun tagResult(ref: String) { resultRef = ref }
   fun takeRef(): String? = resultRef.also { resultRef = null }
 
-  fun askUser(kind: String, data: JsonObject, timeoutSeconds: Long = 300): JsonObject? {
+  fun showWidget(kindName: String, data: JsonObject, timeoutSeconds: Long = 300): JsonObject? {
+    val kind = WidgetKinds.find(kindName) ?: throw IllegalArgumentException("unknown widget kind: $kindName")
     val registry = widgets ?: return null
     val emitEvent = emit ?: return null
-    return registry.ask(emitEvent, kind, data, timeoutSeconds, cancel)
+    return registry.show(emitEvent, kind, data, timeoutSeconds, cancel)
   }
 
   fun confirm(question: String, detail: String? = null): Boolean {
-    val response = askUser("confirm", buildJsonObject {
+    val response = showWidget("confirm", buildJsonObject {
       put("question", question)
       detail?.let { put("detail", it) }
     })
@@ -53,7 +54,7 @@ class ToolContext(
   }
 
   fun requestAuth(title: String, fields: List<AuthField>, message: String? = null): Map<String, String>? {
-    val r = askUser("auth", buildJsonObject {
+    val r = showWidget("auth", buildJsonObject {
       put("title", title)
       message?.let { put("message", it) }
       putJsonArray("fields") {
@@ -169,7 +170,7 @@ interface Tool {
 class Tools(xdg: Xdg) {
   val skills = Skills(xdg.skills)
   val list = listOf<Tool>(
-    // AskUserQuestion(),
+    AskUserQuestion(),
     ReadFile(),
     EditFile(),
     MakeFile(),

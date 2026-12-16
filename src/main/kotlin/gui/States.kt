@@ -17,7 +17,8 @@ private fun toLine(id: Long, historyLine: HistoryLine): Line {
   if (historyLine.role != LineRole.WIDGET.name) return Line(id, LineRole.valueOf(historyLine.role), historyLine.text)
   val json = Json.parseToJsonElement(historyLine.text).jsonObject
   fun field(name: String) = json[name]?.jsonPrimitive?.contentOrNull
-  val widget = Event.Widget(field("id")!!, field("kind")!!, field("data")!!)
+  val widget = Event.Widget(field("id")!!, field("kind")!!, field("data")!!,
+    awaitsReply = json["awaitsReply"]?.jsonPrimitive?.booleanOrNull ?: false, persists = true)
   return Line(id, LineRole.WIDGET, "", widget, field("answer"), json["pending"]?.jsonPrimitive?.booleanOrNull ?: false)
 }
 
@@ -65,7 +66,7 @@ class ChatView {
   }
 
   @Synchronized fun addWidget(widget: Event.Widget) {
-    val line = Line(next++, LineRole.WIDGET, "", widget, pending = true)
+    val line = Line(next++, LineRole.WIDGET, "", widget, pending = widget.awaitsReply)
     Snapshot.withMutableSnapshot { lines += line }
   }
 
@@ -81,11 +82,14 @@ class ChatView {
   //   lines.forEach { if (it.role == LineRole.WIDGET && it.answer == null) it.answer = "expired" }
   // }
 
-  fun snapshot() = lines.map { line ->
+  fun snapshot() = lines.filter { it.widget?.persists != false }.map { line ->
     val widget = line.widget
     if (widget == null) HistoryLine(line.role.name, line.text)
     else HistoryLine(line.role.name, buildJsonObject {
-      put("id", widget.id); put("kind", widget.kind); put("data", widget.data)
+      put("id", widget.id)
+      put("kind", widget.kind)
+      put("awaitsReply", widget.awaitsReply)
+      put("data", widget.data)
       put("answer", line.answer)
       put("pending", false)
     }.toString())

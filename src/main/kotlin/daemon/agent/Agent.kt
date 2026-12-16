@@ -172,7 +172,7 @@ class Agent(
     check(running.compareAndSet(false, true)) { "run already active" }
     try {
       ctx.emit = { event ->
-        if (event is Event.Widget)
+        if (event is Event.Widget && event.persists)
           store.saveWidget(sid, history.lastOrNull()?.id ?: 0L, event.id, event.kind, event.data)
         if (event is Event.WidgetAnswer) store.saveWidgetAnswer(event.id, event.answer)
         emit(event)
