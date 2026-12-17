@@ -193,6 +193,8 @@ class Agent(
 
       files.filter(Images::isImage).forEach { record(Msg.Image("share/${it.substringAfter('/')}")) }
       runLoop(input, cancel, emit)
+      if (!cancel.cancelled && store.nameOf(chat) == null)
+        store.rename(chat, generateTitle(input, ctx.ask))
     } finally { ctx.emit = null; running.set(false) }
   }
 
