@@ -89,7 +89,7 @@ class ToolContext(
   fun drainImages(): List<String> = pendingImages.toList().also { pendingImages.clear() }
 
   fun exec(argv: List<String>, stdin: String?, timeoutSec: Long): String {
-    val shareMount = share?.let { listOf("--bind", it.toString(), "/Ceres/share") } ?: emptyList()
+    val shareMount = share?.let { listOf("--bind", it.toString(), "/home/Ceres/share") } ?: emptyList()
     val skillsMount = skills?.let { listOf("--ro-bind", it.toString(), "/skills") } ?: emptyList()
     val bwrap = listOf(
       "bwrap",
@@ -108,7 +108,7 @@ class ToolContext(
       "--dev", "/dev",
       "--tmpfs", "/tmp",
       "--tmpfs", "/etc",
-      "--bind", root.toString(), "/Ceres",
+      "--bind", root.toString(), "/home/Ceres",
       *shareMount.toTypedArray(),
       *skillsMount.toTypedArray(),
       "--chdir", "/Ceres",
