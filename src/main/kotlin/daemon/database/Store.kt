@@ -141,6 +141,12 @@ class Store(path: Path) : AutoCloseable {
   fun resolve(ref: String): List<Long> =
     ref.toLongOrNull()?.let { if (exists(it)) listOf(it) else emptyList() } ?: idsByName(ref)
 
+  @Synchronized
+  fun nameOf(sid: Long): String? =
+    db.prepareStatement("SELECT name FROM sessions WHERE id = ?").use { statement ->
+      statement.setLong(1, sid)
+      statement.executeQuery().use { rows -> if (rows.next()) rows.getString(1) else null }
+    }
 
   @Synchronized
   fun rename(sid: Long, name: String?) {
