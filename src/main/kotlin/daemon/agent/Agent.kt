@@ -75,7 +75,7 @@ class Agent(
   fun skillReminder(): String? {
     val unloaded = skillRefs(store.load(sid, all = true)) - skillRefs(history)
     if (unloaded.isEmpty()) return null
-    return "SYSTEM: these skill files were loaded earlier but are no longer in context; reload if needed:\n" +
+    return "SYSTEM: these skill files were loaded earlier but after compaction are no longer in context; reload if needed:\n" +
       unloaded.sorted().joinToString("\n") {
         val n = it.removePrefix("skill:"); "- ${n.substringBefore('/')}: ${n.substringAfter('/', "SKILL.md")}"
       }
@@ -88,7 +88,6 @@ class Agent(
       .map { it.readText().trim() }
       .filter { it.isNotEmpty() }
       .joinToString("\n\n")
-    log.info("Loaded SOUL.md")
 
     val bootFile = xdg.config / "boot.script"
     val shellOut = if (bootFile.exists()) {
@@ -101,7 +100,14 @@ class Agent(
           .let { "# SYSTEM INFO\n$it" }
     } else ""
 
-    val full = listOf(text, shellOut).filter { it.isNotEmpty() }.joinToString("\n\n")
+    val mainPrompt = javaClass
+      .getResourceAsStream("/PROMPT.md")
+      ?.bufferedReader()
+      ?.use { it.readText().trim() }
+      .orEmpty()
+
+    val full = listOf(mainPrompt, text, shellOut).filter { it.isNotEmpty() }.joinToString("\n\n")
+    log.info("Loaded the system prompt")
 
     if (full.isNotEmpty())
       record(Msg.Text(Role.SYSTEM, full, type = BlockType.PINNED, source = Source.SYSTEM))
